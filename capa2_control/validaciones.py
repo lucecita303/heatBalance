@@ -117,3 +117,57 @@ def validar_sistema(A, B):
     B = validar_vector(B, len(A))
 
     return A, B
+
+def validar_temperatura_ambiente(temperatura):
+
+    if isinstance(temperatura, bool) or not isinstance(
+        temperatura, (int, float)
+    ):
+        raise ValueError(
+            "La temperatura ambiente debe ser numérica."
+        )
+
+    if not math.isfinite(temperatura):
+        raise ValueError(
+            "La temperatura ambiente debe ser finita."
+        )
+
+    if not 0 <= temperatura <= 60:
+        raise ValueError(
+            "La temperatura ambiente debe estar entre 0 y 60 °C."
+        )
+
+    return float(temperatura)
+
+
+def validar_porcentaje_uso(uso, componente):
+
+    if isinstance(uso, bool) or not isinstance(
+        uso, (int, float)
+    ):
+        raise ValueError(
+            f"El uso de {componente} debe ser numérico."
+        )
+
+    if not math.isfinite(uso):
+        raise ValueError(
+            f"El uso de {componente} debe ser finito."
+        )
+
+    if not 0 <= uso <= 100:
+        raise ValueError(
+            f"El uso de {componente} debe estar entre 0 y 100%."
+        )
+
+    return float(uso)
+
+
+def validar_hardware(temperatura_ambiente, uso_cpu, uso_gpu):
+
+    return {
+        "temperatura_ambiente": validar_temperatura_ambiente(
+            temperatura_ambiente
+        ),
+        "uso_cpu": validar_porcentaje_uso(uso_cpu, "CPU"),
+        "uso_gpu": validar_porcentaje_uso(uso_gpu, "GPU")
+    }
