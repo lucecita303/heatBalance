@@ -110,6 +110,8 @@ class InterfazThermoPC:
         self._valores = dict(VALORES_INICIALES)
         self._resultado = None
         self._lectura = ("Sin lectura todavía", None)   # (texto, ok)
+        self._abiertos = {"datos": False, "params": False}   # menús plegables
+        self._secciones = {}
 
         self._entradas = {}
         self.pagina = None
@@ -136,6 +138,7 @@ class InterfazThermoPC:
                 faltan.append(nombres[clave])
         self._poner_entradas()
         if faltan:
+            self._abrir_seccion("datos")      # el campo vacío debe quedar a la vista
             self.mostrar_estado_lectura(
                 "No disponible: " + ", ".join(faltan) + ". Escríbelo a mano.", False)
         else:
@@ -225,6 +228,7 @@ class InterfazThermoPC:
         if self.pagina is not None:
             self.pagina.destroy()
         self._entradas = {}
+        self._secciones = {}
         self.root.configure(fg_color=C["bg"])
         self._estilo_tabla()
 
@@ -247,15 +251,15 @@ class InterfazThermoPC:
         principal = ctk.CTkFrame(cuerpo, fg_color="transparent")
         principal.grid(row=0, column=1, sticky="nsew")
 
-        self._panel_datos(lateral)
-        self._panel_parametros(lateral)
+        self._panel_acciones(lateral)      # botones siempre visibles
+        self._panel_datos(lateral)         # menú plegable
+        self._panel_parametros(lateral)    # menú plegable
+        self._panel_resumen(lateral)       # medidores CPU/GPU + resumen
 
         self._zona_avisos(principal)
-        self._fila_estadisticas(principal)
-        self._fila_medidores(principal)
-        self._tarjeta_sistema(principal)
-        self._grafica(principal)
-        self._historial(principal)
+        self._grafica(principal)           # primera vista: la gráfica
+        self._historial(principal)         # tabla debajo de la gráfica
+        self._tarjeta_sistema(principal)   # sistema de ecuaciones al final
 
         ctk.CTkLabel(
             pagina,
@@ -358,48 +362,85 @@ class InterfazThermoPC:
         ent.pack(side="right", padx=(0, 6))
         self._entradas[clave] = ent
 
-    def _panel_datos(self, parent):
+    def _panel_acciones(self, parent):
+        """Botones principales: siempre visibles, fuera de los menús plegables."""
         card = tarjeta(parent)
         card.pack(fill="x", pady=(0, 16))
-        self._cabecera(card, "Datos del equipo",
-                       "Se leen del computador o se escriben a mano")
+        self._cabecera(card, "Acciones")
 
         ctk.CTkButton(card, text="Leer datos del equipo", height=38,
                       corner_radius=8, fg_color="transparent", border_width=1,
                       border_color=C["acento"], text_color=C["acento"],
                       hover_color=C["hover_sec"], font=fuente(13, "bold"),
                       command=lambda: self._llamar(self._al_leer_datos)
-                      ).pack(fill="x", padx=20, pady=(0, 8))
-
-        self._campo(card, "Uso de CPU", "uso_cpu", "%")
-        self._campo(card, "Uso de GPU", "uso_gpu", "%")
-        self._campo(card, "Temp. ambiente", "temp_ambiente", "°C")
+                      ).pack(fill="x", padx=20, pady=(0, 4))
 
         self.lbl_lectura = tk.Label(card, text="", bg=C["panel"], fg=C["apagado"],
                                     font=(FUENTE, 10), justify="left", anchor="w",
                                     wraplength=280)
-        self.lbl_lectura.pack(fill="x", padx=20, pady=(10, 16))
-
-    def _panel_parametros(self, parent):
-        card = tarjeta(parent)
-        card.pack(fill="x")
-        self._cabecera(card, "Parámetros del método",
-                       "Criterios de parada de la iteración")
-
-        self._campo(card, "Tolerancia", "tolerancia", "%")
-        self._campo(card, "Máx. iteraciones", "max_iter", "")
+        self.lbl_lectura.pack(fill="x", padx=20, pady=(2, 8))
 
         ctk.CTkButton(card, text="Calcular equilibrio", height=42, corner_radius=8,
                       fg_color=C["acento"], hover_color=C["hover_acento"],
                       text_color=C["texto_acento"], font=fuente(14, "bold"),
                       command=self._accion_calcular
-                      ).pack(fill="x", padx=20, pady=(16, 8))
+                      ).pack(fill="x", padx=20, pady=(0, 8))
         ctk.CTkButton(card, text="Restablecer", height=36, corner_radius=8,
                       fg_color="transparent", hover_color=C["hover_sec"],
                       text_color=C["apagado"], border_width=1,
                       border_color=C["borde"], font=fuente(13, "bold"),
                       command=self._accion_restablecer
                       ).pack(fill="x", padx=20, pady=(0, 20))
+
+    def _seccion_plegable(self, parent, clave, titulo, subtitulo):
+        """Tarjeta con encabezado clicable. Devuelve el frame del contenido."""
+        card = tarjeta(parent)
+        card.pack(fill="x", pady=(0, 16))
+        boton = ctk.CTkButton(
+            card, text="", height=44, corner_radius=10, anchor="w",
+            fg_color="transparent", hover_color=C["hover_sec"],
+            text_color=C["texto"], font=fuente(14, "bold"),
+            command=lambda: self._alternar_seccion(clave))
+        boton.pack(fill="x", padx=6, pady=6)
+        cuerpo = ctk.CTkFrame(card, fg_color="transparent")
+        ctk.CTkLabel(cuerpo, text=subtitulo, font=fuente(11),
+                     text_color=C["apagado"]).pack(anchor="w", padx=20, pady=(0, 6))
+        self._secciones[clave] = (boton, cuerpo, titulo)
+        self._pintar_seccion(clave)
+        return cuerpo
+
+    def _pintar_seccion(self, clave):
+        boton, cuerpo, titulo = self._secciones[clave]
+        abierto = self._abiertos[clave]
+        boton.configure(text=f"{'▾' if abierto else '▸'}   {titulo}")
+        if abierto:
+            cuerpo.pack(fill="x", pady=(0, 12))
+        else:
+            cuerpo.pack_forget()
+
+    def _alternar_seccion(self, clave):
+        self._abiertos[clave] = not self._abiertos[clave]
+        self._pintar_seccion(clave)
+
+    def _abrir_seccion(self, clave):
+        self._abiertos[clave] = True
+        if clave in self._secciones:
+            self._pintar_seccion(clave)
+
+    def _panel_datos(self, parent):
+        cuerpo = self._seccion_plegable(
+            parent, "datos", "Datos del equipo",
+            "Se leen del computador o se escriben a mano")
+        self._campo(cuerpo, "Uso de CPU", "uso_cpu", "%")
+        self._campo(cuerpo, "Uso de GPU", "uso_gpu", "%")
+        self._campo(cuerpo, "Temp. ambiente", "temp_ambiente", "°C")
+
+    def _panel_parametros(self, parent):
+        cuerpo = self._seccion_plegable(
+            parent, "params", "Parámetros del método",
+            "Criterios de parada de la iteración")
+        self._campo(cuerpo, "Tolerancia", "tolerancia", "%")
+        self._campo(cuerpo, "Máx. iteraciones", "max_iter", "")
 
     # ------------------------------------------------------ zona principal
     def _zona_avisos(self, parent):
@@ -410,42 +451,36 @@ class InterfazThermoPC:
         # La advertencia (dominancia diagonal, etc.) solo se muestra si hay mensaje
         self.adv_marco, self.adv_txt = self._aviso(zona)
 
-    def _fila_estadisticas(self, parent):
-        fila = ctk.CTkFrame(parent, fg_color="transparent")
-        fila.pack(fill="x", pady=(0, 16))
-        for i in range(3):
-            fila.grid_columnconfigure(i, weight=1, uniform="stat")
-        self._stats = {}
-        for i, (clave, titulo) in enumerate((("iter", "Iteraciones"),
-                                             ("tiempo", "Tiempo de cálculo"),
-                                             ("estado", "Estado"))):
-            card = tarjeta(fila)
-            card.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 8, 0))
-            ctk.CTkLabel(card, text=titulo, font=fuente(12),
-                         text_color=C["apagado"]).pack(anchor="w", padx=18, pady=(14, 0))
-            valor = ctk.CTkLabel(card, text="—", font=fuente(22, "bold"),
-                                 text_color=C["texto"])
-            valor.pack(anchor="w", padx=18, pady=(2, 14))
-            self._stats[clave] = valor
-
-    def _fila_medidores(self, parent):
-        fila = ctk.CTkFrame(parent, fg_color="transparent")
-        fila.pack(fill="x", pady=(0, 16))
-        fila.grid_columnconfigure(0, weight=1, uniform="gauge")
-        fila.grid_columnconfigure(1, weight=1, uniform="gauge")
+    def _panel_resumen(self, parent):
+        """Medidores CPU/GPU y datos de la corrida, apilados en la columna izquierda."""
         self._med = {}
-        for col, nombre in enumerate(("CPU", "GPU")):
-            card = tarjeta(fila)
-            card.grid(row=0, column=col, sticky="ew", padx=(0 if col == 0 else 8, 0))
-            ctk.CTkLabel(card, text=f"Temperatura {nombre}", font=fuente(14, "bold"),
-                         text_color=C["texto"]).pack(anchor="w", padx=18, pady=(14, 0))
-            ctk.CTkLabel(card, text="Estimada en el punto de equilibrio",
-                         font=fuente(11), text_color=C["apagado"]
-                         ).pack(anchor="w", padx=18)
-            lienzo = tk.Canvas(card, width=260, height=170, bg=C["panel"],
+        for nombre in ("CPU", "GPU"):
+            card = tarjeta(parent)
+            card.pack(fill="x", pady=(0, 16))
+            ctk.CTkLabel(card, text=f"Temperatura {nombre}", font=fuente(13, "bold"),
+                         text_color=C["texto"]).pack(anchor="w", padx=16, pady=(10, 0))
+            ctk.CTkLabel(card, text="En el punto de equilibrio", font=fuente(10),
+                         text_color=C["apagado"]).pack(anchor="w", padx=16)
+            lienzo = tk.Canvas(card, width=200, height=128, bg=C["panel"],
                                highlightthickness=0)
-            lienzo.pack(pady=(4, 10))
+            lienzo.pack(pady=(2, 8))
             self._med[nombre] = lienzo
+
+        card = tarjeta(parent)
+        card.pack(fill="x", pady=(0, 16))
+        self._stats = {}
+        for clave, titulo in (("iter", "Iteraciones"),
+                              ("tiempo", "Tiempo de cálculo"),
+                              ("estado", "Estado")):
+            fila = ctk.CTkFrame(card, fg_color="transparent")
+            fila.pack(fill="x", padx=16, pady=(10, 0))
+            ctk.CTkLabel(fila, text=titulo, font=fuente(12),
+                         text_color=C["apagado"]).pack(side="left")
+            valor = ctk.CTkLabel(fila, text="—", font=fuente(15, "bold"),
+                                 text_color=C["texto"])
+            valor.pack(side="right")
+            self._stats[clave] = valor
+        ctk.CTkFrame(card, height=10, fg_color="transparent").pack()
 
     def _tarjeta_sistema(self, parent):
         card = tarjeta(parent)
@@ -480,14 +515,14 @@ class InterfazThermoPC:
                                lambda: self._llamar(self._al_guardar_grafica),
                                ancho=130).pack(side="right")
 
-        self._lienzo_grafica = tk.Canvas(card, height=300, bg=C["panel"],
+        self._lienzo_grafica = tk.Canvas(card, height=400, bg=C["panel"],
                                          highlightthickness=0)
         self._lienzo_grafica.pack(fill="x", padx=14, pady=(0, 14))
         self._lienzo_grafica.bind("<Configure>", lambda e: self._dibujar_grafica())
 
     def _historial(self, parent):
         card = tarjeta(parent)
-        card.pack(fill="x")
+        card.pack(fill="x", pady=(0, 16))
         cab = self._cabecera(card, "Historial de iteraciones",
                              "Valores calculados en cada paso del método")
         self._boton_secundario(cab, "Exportar CSV / TXT",
@@ -601,37 +636,37 @@ class InterfazThermoPC:
 
     @staticmethod
     def _dibujar_medidor(c, valor, color):
-        """Medidor semicircular de 0 a 100 °C, con marcas y arco fino."""
+        """Medidor semicircular compacto de 0 a 100 °C, con marcas y arco fino."""
         c.delete("all")
-        cx, cy, r = 130, 98, 74
+        cx, cy, r = 100, 76, 54
         caja = (cx - r, cy - r, cx + r, cy + r)
         c.create_arc(*caja, start=210, extent=-240, style="arc",
-                     outline=C["pista"], width=10)                       # pista
+                     outline=C["pista"], width=8)                        # pista
         if valor is not None:
             fraccion = max(0.0, min(1.0, valor / 100))
             if fraccion > 0:
                 c.create_arc(*caja, start=210, extent=-240 * fraccion, style="arc",
-                             outline=color, width=10)                    # valor
+                             outline=color, width=8)                     # valor
 
         # marcas cada 10 °C
         for i in range(11):
             ang = math.radians(210 - 240 * i / 10)
-            largo = 9 if i % 5 == 0 else 5
-            r1, r2 = r + 10, r + 10 + largo
+            largo = 7 if i % 5 == 0 else 4
+            r1, r2 = r + 8, r + 8 + largo
             c.create_line(cx + r1 * math.cos(ang), cy - r1 * math.sin(ang),
                           cx + r2 * math.cos(ang), cy - r2 * math.sin(ang),
                           fill=C["apagado"] if i % 5 == 0 else C["pista"], width=1)
 
         if valor is None:
             c.create_text(cx, cy + 2, text="—", fill=C["apagado"],
-                          font=(FUENTE, 28, "bold"))
+                          font=(FUENTE, 22, "bold"))
         else:
             c.create_text(cx, cy - 2, text=f"{valor:.2f}", fill=C["texto"],
-                          font=(FUENTE, 28, "bold"))
-            c.create_text(cx, cy + 28, text="°C", fill=C["apagado"], font=(FUENTE, 12))
+                          font=(FUENTE, 22, "bold"))
+            c.create_text(cx, cy + 20, text="°C", fill=C["apagado"], font=(FUENTE, 10))
         dx = (r + 4) * math.cos(math.radians(30))
-        c.create_text(cx - dx, cy + 56, text="0", fill=C["apagado"], font=(FUENTE, 9))
-        c.create_text(cx + dx, cy + 56, text="100", fill=C["apagado"], font=(FUENTE, 9))
+        c.create_text(cx - dx, cy + 42, text="0", fill=C["apagado"], font=(FUENTE, 8))
+        c.create_text(cx + dx, cy + 42, text="100", fill=C["apagado"], font=(FUENTE, 8))
 
     def _dibujar_grafica(self):
         c = self._lienzo_grafica
