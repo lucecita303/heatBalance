@@ -1,0 +1,22 @@
+==================================================
+REPORTE DE RESULTADOS — HEATBALANCE
+==================================================
+Fecha y hora        : 2026-12-04 20:32:19
+Método              : gauss_seidel
+--------------------------------------------------
+PARÁMETROS DE ENTRADA
+  Temperatura amb.  : 25.0 °C
+  Uso CPU           : 70.0 %
+  Uso GPU           : 90.0 %
+--------------------------------------------------
+RESULTADOS
+  T_CPU calculada   : 60.383063 °C
+  T_GPU calculada   : 73.538306 °C
+  Iteraciones       : 5
+  Error final       : 4.3e-06
+  Convergió         : Sí
+--------------------------------------------------
+ALERTAS
+  CPU               : Normal
+  GPU               : Normal
+==================================================
