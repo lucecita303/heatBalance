@@ -1,5 +1,3 @@
-
-
 \# heatBalance — ThermoPC
 
 
@@ -200,6 +198,56 @@ Los demás métodos se conservan para pruebas y comparaciones.
 
 
 
+
+
+\## Lectura automática del hardware
+
+
+
+La aplicación permite consultar los porcentajes de utilización
+
+de la CPU y la GPU mediante el botón "Leer datos del equipo".
+
+
+
+\### Implementación
+
+
+
+\- CPU: lectura mediante la biblioteca psutil.
+
+\- GPU: consulta de los contadores de rendimiento de Windows.
+
+\- Procesamiento en segundo plano mediante threading.
+
+\- Actualización automática de los campos de entrada.
+
+\- Prevención de consultas simultáneas.
+
+\- Gestión de datos no disponibles.
+
+
+
+La utilización de GPU se estima a partir del motor gráfico
+
+con mayor actividad.
+
+
+
+La temperatura ambiente debe introducirse manualmente,
+
+ya que requiere un sensor externo para su medición real.
+
+
+
+Los datos obtenidos se utilizan como entradas del modelo
+
+matemático resuelto mediante Gauss-Seidel.
+
+
+
+
+
 \## Instalación
 
 
@@ -322,27 +370,7 @@ Las nuevas exportaciones pueden sobrescribir archivos anteriores.
 
 
 
-\## Limitaciones
-
-
-
-\- Las temperaturas calculadas son estimaciones matemáticas.
-
-\- El modelo utiliza coeficientes fijos que no han sido calibrados
-
-&#x20; experimentalmente para diferentes equipos.
-
-\- La lectura automática del hardware no está implementada.
-
-\- Los datos de entrada deben introducirse manualmente.
-
-\- La aplicación no sustituye herramientas de monitoreo térmico real.
-
-\- Los resultados sin convergencia no se exportan como soluciones válidas.
-
-
-
-\## Desarrollo colaborativo
+\### Desarrollo colaborativo
 
 
 
@@ -371,6 +399,4 @@ Asignatura: Algoritmos Numéricos.
 
 
 Año: 2026.
-
-
 
