@@ -1,4 +1,9 @@
+from .validaciones import validar_hardware
 
+from capa3_traduccion.traductor import (
+    preparar_datos,
+    reconstruir_resultado
+)
 from .validaciones import (
     validar_parametros,
     validar_sistema,
@@ -76,3 +81,57 @@ class Controlador:
         resultado = funcion(**argumentos)
 
         return resultado
+
+    def resolver_hardware(
+        self,
+        temperatura_ambiente,
+        uso_cpu,
+        uso_gpu,
+        metodo="gauss_seidel",
+        tolerancia=0.000001,
+        iteraciones=1000,
+        omega=None
+    ):
+
+        # 1. Validar entradas
+        hardware = validar_hardware(
+            temperatura_ambiente,
+            uso_cpu,
+            uso_gpu
+        )
+
+        # 2. Solicitar sistema a la capa 3
+        sistema = preparar_datos(**hardware)
+
+        M = sistema["matriz_aumentada"]
+
+        A = [fila[:-1] for fila in M]
+        B = [fila[-1] for fila in M]
+
+        # 3. Resolver sistema con la capa 4
+        resultado = self.resolver(
+            A=A,
+            B=B,
+            metodo=metodo,
+            tolerancia=tolerancia,
+            iteraciones=iteraciones,
+            omega=omega
+        )
+
+        # 4. Interpretar resultados
+        temperaturas = None
+
+        if resultado["convergio"]:
+            temperaturas = reconstruir_resultado(
+                solucion=resultado["solucion"],
+                variables=sistema["variables"],
+                **hardware
+            )
+
+        # 5. Entregar respuesta
+        return {
+            "hardware": hardware,
+            "sistema": sistema,
+            "resultado_numerico": resultado,
+            "temperaturas": temperaturas
+        }
