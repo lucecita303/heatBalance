@@ -1,5 +1,6 @@
-
+import threading
 import time
+from capa5_servicios.hardware import leer_hardware
 
 from .controlador import Controlador
 from capa5_servicios.servicios import (
@@ -15,6 +16,7 @@ class Coordinador:
         self.controlador = Controlador()
         self.ui = None
         self.resultado = None
+        self.leyendo_hardware = False
 
     def conectar_interfaz(self, ui):
         self.ui = ui
@@ -111,10 +113,88 @@ class Coordinador:
 
         self.ui.mostrar_info(f"Grafica guardada en:\n{ruta}")
 
+
+
+
     def leer_datos(self):
-        self.ui.mostrar_info(
-            "Por ahora, introduce manualmente los datos del equipo."
+
+        if self.leyendo_hardware:
+            return
+
+        self.leyendo_hardware = True
+
+        self.ui.mostrar_estado_lectura(
+            "Consultando datos del equipo...",
+            ok=True
         )
+
+        hilo = threading.Thread(
+            target=self._consultar_hardware,
+            daemon=True
+        )
+
+        hilo.start()
+
+    def _consultar_hardware(self):
+
+        try:
+            datos = leer_hardware()
+
+            self.ui.root.after(
+                0, self._actualizar_hardware, datos, None
+            )
+
+        except Exception as error:
+
+            self.ui.root.after(
+                0, self._actualizar_hardware, None, str(error)
+            )
+
+    def _actualizar_hardware(self, datos, error):
+
+        try:
+            if error is not None:
+                raise RuntimeError(error)
+
+            cpu = datos["uso_cpu"]
+            gpu = datos["uso_gpu"]
+
+            parametros = self.ui.obtener_parametros()
+
+            texto = parametros["temp_ambiente"].strip()
+            ambiente = float(texto.replace(",", ".")) if texto else None
+
+            self.ui.establecer_datos_equipo(
+                uso_cpu=cpu,
+                uso_gpu=gpu,
+                temp_ambiente=ambiente
+            )
+
+            # Invalidar los resultados de la lectura anterior.
+            self.resultado = None
+            self.ui.limpiar_resultado()
+
+            if gpu is None:
+                self.ui.mostrar_estado_lectura(
+                    "CPU detectada. Introduce el uso de GPU manualmente.",
+                    ok=False
+                )
+            else:
+                self.ui.mostrar_estado_lectura(
+                    f"Lectura exitosa: CPU {cpu}% | GPU {gpu}%",
+                    ok=True
+                )
+
+        except Exception as error:
+            self.ui.mostrar_estado_lectura(
+                "Error durante la lectura.",
+                ok=False
+            )
+
+            self.ui.mostrar_error(str(error))
+
+        finally:
+            self.leyendo_hardware = False
 
     def restablecer(self):
         self.resultado = None
