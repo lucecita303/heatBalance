@@ -35,6 +35,13 @@ def reordenar_para_dominancia(matriz_aumentada):
     return None
 
 
+def separar_sistema(matriz_aumentada):
+    n = len(matriz_aumentada)
+    A = [fila[:n] for fila in matriz_aumentada]
+    B = [fila[n] for fila in matriz_aumentada]
+    return A, B
+
+
 def preparar_datos(temperatura_ambiente, uso_cpu, uso_gpu):
     sistema = construir_sistema(temperatura_ambiente, uso_cpu, uso_gpu)
     matriz = sistema["matriz_aumentada"]
@@ -52,8 +59,12 @@ def preparar_datos(temperatura_ambiente, uso_cpu, uso_gpu):
             dominante = False
             advertencia = "ADVERTENCIA: La matriz no es diagonalmente dominante. Gauss-Seidel puede no converger."
 
+    A, B = separar_sistema(matriz)
+
     return {
         "matriz_aumentada": matriz,
+        "A": A,
+        "B": B,
         "variables": sistema["variables"],
         "n": sistema["n"],
         "dominante": dominante,
@@ -95,6 +106,12 @@ if __name__ == "__main__":
 
     if resultado["advertencia"]:
         print(f"Advertencia             : {resultado['advertencia']}")
+
+    print("\nMatriz A separada:")
+    for fila in resultado["A"]:
+        print(f"  {fila}")
+
+    print(f"\nVector B separado: {resultado['B']}")
 
     print("\nPrueba de conversión inversa:")
     solucion_simulada = [60.383063, 73.538306]
