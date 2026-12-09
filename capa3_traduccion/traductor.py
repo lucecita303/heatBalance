@@ -1,6 +1,8 @@
-def construir_sistema(temperatura_ambiente, uso_cpu, uso_gpu):
-    b1 = temperatura_ambiente * 0.92 + 0.45 * uso_cpu
-    b2 = temperatura_ambiente * 0.90 + 0.50 * uso_gpu
+def construir_sistema(temperatura_ambiente, uso_cpu, uso_gpu,
+                      ganancia_cpu=0.45, ganancia_gpu=0.50,
+                      base_cpu=0.0, base_gpu=0.0):
+    b1 = temperatura_ambiente * 0.92 + ganancia_cpu * uso_cpu + base_cpu
+    b2 = temperatura_ambiente * 0.90 + ganancia_gpu * uso_gpu + base_gpu
 
     return {
         "matriz_aumentada": [
@@ -42,8 +44,10 @@ def separar_sistema(matriz_aumentada):
     return A, B
 
 
-def preparar_datos(temperatura_ambiente, uso_cpu, uso_gpu):
-    sistema = construir_sistema(temperatura_ambiente, uso_cpu, uso_gpu)
+def preparar_datos(temperatura_ambiente, uso_cpu, uso_gpu, calibracion=None):
+    sistema = construir_sistema(
+        temperatura_ambiente, uso_cpu, uso_gpu, **(calibracion or {})
+    )
     matriz = sistema["matriz_aumentada"]
     advertencia = ""
 
@@ -112,6 +116,15 @@ if __name__ == "__main__":
         print(f"  {fila}")
 
     print(f"\nVector B separado: {resultado['B']}")
+
+    calibrado = preparar_datos(
+        25.0, 70.0, 90.0,
+        calibracion={
+            "ganancia_cpu": 0.30, "base_cpu": 12.0,
+            "ganancia_gpu": 0.40, "base_gpu": 8.0,
+        },
+    )
+    print(f"\nVector B con calibración: {calibrado['B']}")
 
     print("\nPrueba de conversión inversa:")
     solucion_simulada = [60.383063, 73.538306]
