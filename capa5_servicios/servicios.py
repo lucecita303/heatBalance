@@ -57,7 +57,7 @@ def exportar_txt(resultado, datos_entrada, ruta_salida="resultados"):
     return nombre
 
 
-def generar_grafica(resultado, ruta_salida="resultados"):
+def generar_grafica(resultado, ruta_salida="resultados", tolerancia=None):
     import matplotlib.pyplot as plt
 
     os.makedirs(ruta_salida, exist_ok=True)
@@ -66,14 +66,27 @@ def generar_grafica(resultado, ruta_salida="resultados"):
     iteraciones = [e["iteracion"] for e in resultado["historial"]]
     errores = [max(e["errores"]) for e in resultado["historial"]]
 
-    fig, ax = plt.subplots(figsize=(8, 4))
+    fig, ax = plt.subplots(figsize=(9, 5))
+
     ax.plot(iteraciones, errores, marker="o", linewidth=2,
-            markersize=4, label=resultado["metodo"])
-    ax.set_xlabel("Iteración")
-    ax.set_ylabel("Error máximo (%)")
-    ax.set_title("Convergencia del método numérico")
-    ax.legend()
-    ax.grid(True, alpha=0.3)
+            markersize=5, color="#1f77b4", label="Error máximo por iteración")
+
+    if tolerancia is not None:
+        ax.axhline(y=tolerancia, color="red", linestyle="--",
+                   linewidth=1.5, label=f"Tolerancia: {tolerancia}")
+
+    ax.set_yscale("log")
+    ax.set_xlabel("Iteración", fontsize=12)
+    ax.set_ylabel("Error máximo (%) — escala log", fontsize=12)
+    ax.set_title(
+        f"Convergencia — {resultado['metodo']}\n"
+        f"Iteraciones: {resultado['iteraciones']}  |  "
+        f"Error final: {resultado['error_final']:.2e}  |  "
+        f"Convergió: {'Sí' if resultado['convergio'] else 'No'}",
+        fontsize=11
+    )
+    ax.legend(fontsize=10)
+    ax.grid(True, alpha=0.3, which="both")
     fig.tight_layout()
     fig.savefig(nombre, dpi=150)
     plt.close(fig)
