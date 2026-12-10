@@ -1,6 +1,14 @@
-def construir_sistema(temperatura_ambiente, uso_cpu, uso_gpu):
-    b1 = temperatura_ambiente * 0.92 + 0.45 * uso_cpu
-    b2 = temperatura_ambiente * 0.90 + 0.50 * uso_gpu
+def construir_sistema(temperatura_ambiente, uso_cpu, uso_gpu,
+                      ganancia_cpu=0.45, ganancia_gpu=0.50,
+                      base_cpu=0.0, base_gpu=0.0):
+    """Construye el sistema AX = B.
+
+    Con los valores por defecto es el modelo original. Los parámetros opcionales
+    permiten calibrarlo: `ganancia_*` es lo que sube cada punto de uso y `base_*`
+    la temperatura propia del componente cuando está encendido en reposo.
+    """
+    b1 = temperatura_ambiente * 0.92 + ganancia_cpu * uso_cpu + base_cpu
+    b2 = temperatura_ambiente * 0.90 + ganancia_gpu * uso_gpu + base_gpu
 
     return {
         "matriz_aumentada": [
@@ -42,8 +50,11 @@ def separar_sistema(matriz_aumentada):
     return A, B
 
 
-def preparar_datos(temperatura_ambiente, uso_cpu, uso_gpu):
-    sistema = construir_sistema(temperatura_ambiente, uso_cpu, uso_gpu)
+
+def preparar_datos(temperatura_ambiente, uso_cpu, uso_gpu, calibracion=None):
+    sistema = construir_sistema(
+        temperatura_ambiente, uso_cpu, uso_gpu, **(calibracion or {})
+    )
     matriz = sistema["matriz_aumentada"]
     advertencia = ""
 
