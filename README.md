@@ -119,6 +119,20 @@ La temperatura ambiente debe introducirse manualmente, ya que requiere un sensor
 
 Los datos obtenidos se utilizan como entradas del modelo matemático resuelto mediante Gauss-Seidel.
 
+## Monitoreo en vivo
+
+El botón **Monitoreo en vivo** abre una ventana para comparar las temperaturas
+estimadas por Gauss-Seidel con las lecturas de los sensores disponibles. Ingresa
+la temperatura ambiente y el intervalo de lectura (de 1 a 60 segundos). Si
+activas la calibración, la primera lectura disponible ajusta el punto de
+partida del modelo; compara las muestras posteriores.
+
+Si no hay sensor compatible, la app deja la temperatura real sin dato. La
+lectura de temperatura real de GPU usa fuentes NVIDIA. La carga de CPU es
+opcional, requiere un sensor de CPU y un intervalo de 1 a 5 segundos. Se
+detiene al cerrar o detener el monitoreo, al llegar a 92 °C, si se pierde la
+lectura del sensor o después de 3 minutos.
+
 ## Instalación
 
 Clona el repositorio.
