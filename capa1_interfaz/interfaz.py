@@ -97,8 +97,11 @@ def texto_sistema(matriz, variables):
 
 class InterfazThermoPC:
     def __init__(self, root, al_calcular=None, al_leer_datos=None,
-                 al_exportar=None, al_guardar_grafica=None, al_restablecer=None):
+                 al_exportar=None, al_guardar_grafica=None, al_restablecer=None,
+                 al_monitoreo=None):
         self.root = root
+        self._monitoreo = al_monitoreo          # objeto de la capa 2 (monitoreo en vivo)
+        self._ventana_monitoreo = None
         self._al_calcular = al_calcular
         self._al_leer_datos = al_leer_datos
         self._al_exportar = al_exportar
@@ -192,6 +195,29 @@ class InterfazThermoPC:
 
     def _accion_calcular(self):
         self._llamar(self._al_calcular, self.obtener_parametros())
+
+    def _abrir_monitoreo(self):
+        if self._monitoreo is None:
+            self.mostrar_error("El monitoreo aún no está conectado a la capa de control.",
+                               "Sin conexión")
+            return
+        ventana = self._ventana_monitoreo
+        try:
+            if ventana is not None and ventana.winfo_exists():
+                ventana.deiconify()
+                ventana.lift()
+                ventana.focus_force()
+                return
+        except Exception:
+            pass
+        from capa1_interfaz.monitoreo import VentanaMonitoreo
+        ambiente = self._entradas["temp_ambiente"].get().strip() \
+            if "temp_ambiente" in self._entradas else ""
+        try:
+            self._ventana_monitoreo = VentanaMonitoreo(
+                self.root, self._monitoreo, ambiente or "25")
+        except Exception as exc:
+            self.mostrar_error(f"No se pudo abrir el monitoreo: {exc}", "Error")
 
     def _accion_restablecer(self):
         self._valores = dict(VALORES_INICIALES)
@@ -384,6 +410,12 @@ class InterfazThermoPC:
                       fg_color=C["acento"], hover_color=C["hover_acento"],
                       text_color=C["texto_acento"], font=fuente(14, "bold"),
                       command=self._accion_calcular
+                      ).pack(fill="x", padx=20, pady=(0, 8))
+        ctk.CTkButton(card, text="Monitoreo en vivo", height=38, corner_radius=8,
+                      fg_color="transparent", border_width=1,
+                      border_color=C["acento"], text_color=C["acento"],
+                      hover_color=C["hover_sec"], font=fuente(13, "bold"),
+                      command=self._abrir_monitoreo
                       ).pack(fill="x", padx=20, pady=(0, 8))
         ctk.CTkButton(card, text="Restablecer", height=36, corner_radius=8,
                       fg_color="transparent", hover_color=C["hover_sec"],
