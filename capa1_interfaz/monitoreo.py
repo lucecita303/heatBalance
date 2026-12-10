@@ -9,7 +9,7 @@ Esta capa solo dibuja: la lectura del equipo, el cálculo y la carga artificial
 los hace la capa 2 (objeto `control`), que debe ofrecer:
 
     control.registrar_ventana_monitoreo(ventana)
-    control.iniciar_monitoreo({"temp_ambiente": texto, "intervalo": texto})
+    control.iniciar_monitoreo({"temp_ambiente": texto, "intervalo": texto, "calibrar": bool})
     control.detener_monitoreo()
     control.encender_estres(nivel)   # "ligera" | "media" | "maxima" -> nº de procesos
     control.apagar_estres()
@@ -67,7 +67,7 @@ class VentanaMonitoreo(ctk.CTkToplevel):
 
         self._construir(ambiente)
         control.registrar_ventana_monitoreo(self)
-        self.after(250, self._traer_al_frente)
+        self._enfoque = self.after(250, self._traer_al_frente)
 
     # ================================================================ CONSTRUCCION
     def _construir(self, ambiente):
@@ -101,9 +101,8 @@ class VentanaMonitoreo(ctk.CTkToplevel):
         ctk.CTkLabel(
             pagina,
             text="Sin calibrar, el modelo usa coeficientes ilustrativos y en reposo marca "
-                 "menos que la temperatura real. Con la calibración activa aprende la "
-                 "temperatura base de tu equipo; lo importante es ver que ambas curvas "
-                 "suben cuando aumenta la carga.",
+                 "una temperatura distinta a la real. Si calibras, la primera medición "
+                 "disponible ajusta el punto de partida; compara las muestras siguientes.",
             font=fuente(11), text_color=C["apagado"], wraplength=1050, justify="left"
         ).pack(anchor="w", padx=32, pady=(0, 24))
 
@@ -151,7 +150,7 @@ class VentanaMonitoreo(ctk.CTkToplevel):
             selected_color=C["acento"], selected_hover_color=C["hover_acento"],
             unselected_color=C["panel2"], unselected_hover_color=C["hover_sec"],
             text_color=C["texto"])
-        self._sel_nivel.set("Media")
+        self._sel_nivel.set("Ligera")
         self._sel_nivel.pack(side="left")
         self._btn_estres = ctk.CTkButton(
             fila2, text="Encender carga", height=34, width=170, corner_radius=8,
@@ -159,7 +158,7 @@ class VentanaMonitoreo(ctk.CTkToplevel):
             text_color=C["ambar"], hover_color=C["hover_sec"],
             font=fuente(13, "bold"), command=self._alternar_estres)
         self._btn_estres.pack(side="left", padx=14)
-        ctk.CTkLabel(fila2, text="Se apaga sola a los 3 min o si el CPU llega a 92 °C",
+        ctk.CTkLabel(fila2, text="Requiere un sensor de CPU · corte a 92 °C o 3 min",
                      font=fuente(11), text_color=C["apagado"]).pack(side="left")
 
     def _panel_medidores(self, parent):
@@ -298,7 +297,7 @@ class VentanaMonitoreo(ctk.CTkToplevel):
                 f"modelo {_con_signo(r.get(f'sube_modelo_{comp}'))} °C, "
                 f"real {_con_signo(r.get(f'sube_real_{comp}'))} °C")
         if len(partes) == 1:
-            partes.append("no hay temperatura real para comparar todavía")
+            partes.append("todavía no hay muestras para calcular el error")
         self._txt_resumen.configure(text="   |   ".join(partes), fg=C["texto"])
 
     def _pintar_estado_lectura(self, m):
@@ -431,6 +430,11 @@ class VentanaMonitoreo(ctk.CTkToplevel):
         ok, _ = self._llamar(lambda: self._control.iniciar_monitoreo(parametros))
         if ok:
             self._hist.clear()
+            self._filas = 0
+            hijos = self._tabla.get_children()
+            if hijos:
+                self._tabla.delete(*hijos)
+            self._dibujar_grafica()
             self._marcar_monitoreo(True)
             self.mostrar_estado("Leyendo el equipo… la primera muestra tarda unos segundos.",
                                 "info")
@@ -449,8 +453,8 @@ class VentanaMonitoreo(ctk.CTkToplevel):
                 "Carga de CPU",
                 "Se va a exigir al CPU con una carga artificial "
                 f"(nivel {self._sel_nivel.get().lower()}).\n\n"
-                "Se apaga sola a los 3 minutos, o antes si el CPU llega a 92 °C "
-                "(solo si hay temperatura real disponible). Vigila la temperatura "
+                "Se apaga sola a los 3 minutos, si el CPU llega a 92 °C o si "
+                "se pierde la lectura del sensor. Vigila la temperatura "
                 "y ciérrala si el equipo se calienta demasiado.",
                 parent=self):
             return
@@ -460,6 +464,7 @@ class VentanaMonitoreo(ctk.CTkToplevel):
             self.mostrar_estado(f"Carga de CPU encendida ({procesos} procesos).", "aviso")
 
     def _traer_al_frente(self):
+        self._enfoque = None
         try:
             self.lift()
             self.focus_force()
@@ -467,6 +472,9 @@ class VentanaMonitoreo(ctk.CTkToplevel):
             pass
 
     def _cerrar(self):
+        if self._enfoque is not None:
+            self.after_cancel(self._enfoque)
+            self._enfoque = None
         try:
             self._control.cerrar_monitoreo()
         finally:
