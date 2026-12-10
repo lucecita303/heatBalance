@@ -50,6 +50,7 @@ def separar_sistema(matriz_aumentada):
     return A, B
 
 
+
 def preparar_datos(temperatura_ambiente, uso_cpu, uso_gpu, calibracion=None):
     sistema = construir_sistema(
         temperatura_ambiente, uso_cpu, uso_gpu, **(calibracion or {})
