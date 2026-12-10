@@ -51,19 +51,23 @@ class EstresCPU:
                     subprocess.CREATE_NO_WINDOW
                     | subprocess.BELOW_NORMAL_PRIORITY_CLASS
                 )
-            self._procesos = [
-                subprocess.Popen(
-                    [sys.executable, "-c", "while True: pass"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    **extra
+            try:
+                for _ in range(cantidad):
+                    self._procesos.append(subprocess.Popen(
+                        [sys.executable, "-c", "while True: pass"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        **extra
+                    ))
+                self._temporizador = threading.Timer(
+                    duracion_max, self._por_tiempo, args=(al_terminar,)
                 )
-                for _ in range(cantidad)
-            ]
-            self._temporizador = threading.Timer(
-                duracion_max, self._por_tiempo, args=(al_terminar,)
-            )
-            self._temporizador.daemon = True
-            self._temporizador.start()
+                self._temporizador.daemon = True
+                self._temporizador.start()
+            except Exception:
+                self._terminar_procesos(self._procesos)
+                self._procesos = []
+                self._temporizador = None
+                raise
         return cantidad
 
     def _por_tiempo(self, al_terminar):
@@ -77,6 +81,10 @@ class EstresCPU:
                 self._temporizador.cancel()
                 self._temporizador = None
             procesos, self._procesos = self._procesos, []
+        self._terminar_procesos(procesos)
+
+    @staticmethod
+    def _terminar_procesos(procesos):
         for p in procesos:
             try:
                 p.kill()
